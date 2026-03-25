@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="it">
+    <head>
+        <meta charset="UTF-8">
+        <title>3D Visualizer & Transparent Bio</title>
+        <style>
+            body {
+                margin: 0;
+                overflow: hidden;
+                background-color: #000000;
+                font-family: 'Courier New', Courier, monospace;
+                touch-action: none;
+            }
+            canvas {
+                display: block;
+            }
+
+            /* UI Centrale */
+            #ui-container {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                text-align: center;
+                z-index: 5;
+                pointer-events: none;
+            }
+
+            h1 {
+                color: white;
+                font-size: clamp(1.2rem, 3.5vw, 2.8rem);
+                font-weight: 100;
+                letter-spacing: 1.6rem;
+                margin: 0;
+                text-transform: uppercase;
+                text-shadow: 0 0 40px rgba(255, 0, 170, 0.9);
+                transition: transform 0.05s ease-out;
+                white-space: nowrap;
+            }
+
+            #track-desc {
+                color: #00f2ff;
+                font-size: 0.75rem;
+                letter-spacing: 0.4rem;
+                margin-top: 15px;
+                text-transform: uppercase;
+                opacity: 0;
+                transition: all 0.6s ease-in-out;
+                text-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
+            }
+
+            /* Playlist Menu */
+            #playlist {
+                position: absolute;
+                top: 30px;
+                left: 30px;
+                z-index: 10;
+                background: rgba(255, 255, 255, 0.03);
+                padding: 20px;
+                border-left: 2px solid #00f2ff;
+                backdrop-filter: blur(10px);
+            }
+
+            .track-btn {
+                display: block;
+                background: none;
+                border: none;
+                color: rgba(255,255,255,0.5);
+                font-family: inherit;
+                text-transform: uppercase;
+                letter-spacing: 2px;
+                cursor: pointer;
+                margin-bottom: 12px;
+                transition: 0.3s;
+                text-align: left;
+                font-size: 0.75rem;
+            }
+            .track-btn:hover, .track-btn.active {
+                color: #00f2ff;
+                text-shadow: 0 0 10px #00f2ff;
+            }
+
+            /* --- BIO ESTESA E TRASPARENTE --- */
+            #bio-open-btn {
+                position: absolute;
+                top: 30px;
+                right: 30px;
+                z-index: 100;
+                background: none;
+                border: 1px solid rgba(255,255,255,0.3);
+                color: white;
+                font-family: inherit;
+                font-size: 0.7rem;
+                letter-spacing: 3px;
+                padding: 10px 20px;
+                cursor: pointer;
+                transition: 0.4s;
+                text-transform: uppercase;
+            }
+            #bio-open-btn:hover {
+                border-color: #ff00aa;
+                color: #ff00aa;
+                box-shadow: 0 0 15px rgba(255, 0, 170, 0.5);
+            }
+
+            /* MODIFICA: Overlay molto più trasparente e meno sfocato */
+            #bio-overlay {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                z-index: 200;
+                background: rgba(0, 0, 0, 0.5); /* Opacità ridotta dal 85% al 50% */
+                backdrop-filter: blur(4px);    /* Sfocatura ridotta da 12px a 4px */
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.5s;
+            }
+            #bio-overlay.open {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            /* MODIFICA: Contenitore bio più trasparente */
+            #bio-content {
+                background: rgba(0, 0, 0, 0.2); /* Sfondo quasi invisibile */
+                border: 1px solid rgba(255, 255, 255, 0.2); /* Bordo leggermente più visibile per contrasto */
+                padding: 40px;
+                max-width: 700px;
+                width: 85%;
+                max-height: 80vh;
+                position: relative;
+                color: rgba(255,255,255,0.95); /* Testo quasi bianco puro per massima leggibilità */
+                line-height: 1.7;
+                text-align: left;
+                overflow-y: auto;
+                scrollbar-width: thin;
+                scrollbar-color: #ff00aa transparent;
+            }
+
+            /* Stile Scrollbar stilizzata */
+            #bio-content::-webkit-scrollbar {
+                width: 4px;
+            }
+            #bio-content::-webkit-scrollbar-thumb {
+                background-color: #ff00aa;
+                border-radius: 10px;
+            }
+
+            #bio-content h2 {
+                color: white;
+                font-weight: 100;
+                letter-spacing: 6px;
+                text-transform: uppercase;
+                margin-top: 0;
+                font-size: 1.5rem;
+                border-bottom: 1px solid rgba(255,255,255,0.2);
+                padding-bottom: 15px;
+            }
+            #bio-content h3 {
+                color: #00f2ff;
+                font-weight: 100;
+                font-size: 0.85rem;
+                letter-spacing: 3px;
+                margin: 20px 0;
+                text-transform: uppercase;
+                text-shadow: 0 0 5px rgba(0, 242, 255, 0.5);
+            }
+            #bio-content p {
+                font-size: 0.9rem;
+                margin-bottom: 15px;
+            }
+            #bio-content ul {
+                list-style: none;
+                padding: 0;
+                font-size: 0.85rem;
+            }
+            #bio-content li {
+                margin-bottom: 10px;
+                padding-left: 15px;
+                border-left: 2px solid #ff00aa;
+            }
+            #bio-content strong {
+                color: white;
+                text-shadow: 0 0 2px rgba(255,255,255,0.5);
+            }
+
+            #bio-close-btn {
+                position: sticky;
+                top: -10px;
+                float: right;
+                background: none;
+                border: none;
+                color: #ff00aa;
+                font-size: 1.8rem;
+                cursor: pointer;
+                z-index: 10;
+                text-shadow: 0 0 10px #ff00aa;
+            }
+        </style>
+    </head>
+    <body>
+
+        <div id="playlist">
+            <div style="color: #444; font-size: 0.55rem; margin-bottom: 15px; letter-spacing: 3px;">TRACKLIST</div>
+            <button class="track-btn" onclick="playTrack('FILE1.mp3', 'file1.mp3 description under main title', this)">FILE1 name</button>
+            <button class="track-btn" onclick="playTrack('FILE2.mp3', 'file2.mp3 description under main title', this)">FILE2 name</button>
+        </div>
+
+        <div id="ui-container">
+            <h1 id="pulsing-text">3D Visualizer & Transparent Bio</h1>
+            <div id="track-desc">choose track for start</div>
+        </div>
+
+        <button id="bio-open-btn">INFO</button>
+
+        <div id="bio-overlay">
+            <div id="bio-content">
+                <button id="bio-close-btn">&times;</button>
+                <h2>3D Visualizer & Transparent Bio</h2>
+                <h3>more info here</h3>
+
+                <p> Lorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam ultricies velit at condimentum placerat. Pellentesque gravida et lectus quis ornare. Ut congue lectus ut lectus maximus placerat. Ut accumsan tincidunt arcu, non convallis elit efficitur ac. In non luctus nisl. Fusce euismod metus ac nunc vestibulum sodales. Curabitur blandit aliquet scelerisque. Duis nec faucibus diam.
+                    <br> <br>
+                    Nam consequat, turpis id porttitor tincidunt, leo augue dictum felis, vitae congue nulla ex quis ligula. Ut accumsan ornare ex, a pellentesque odio malesuada nec. Ut velit magna, laoreet quis ullamcorper a, gravida sit amet massa. Sed euismod leo id malesuada sodales. Phasellus fermentum lectus vel consectetur blandit. Quisque quis felis vehicula, pellentesque enim nec, eleifend diam. Donec magna ante, mollis nec dictum sit amet, placerat semper nibh. Nulla vitae nisi ultricies, tincidunt nisi ultrices, fringilla nisl. Maecenas blandit id orci eu bibendum. Morbi fringilla libero sed mauris aliquam congue. Morbi tristique mi non aliquam efficitur. Nullam id massa vel ante maximus convallis. Cras scelerisque semper tempus. Cras posuere suscipit sagittis. Donec rhoncus tellus eget est dignissim, ac maximus nulla pharetra. Ut dictum tincidunt tellus sed iaculis.
+                    <br> <br>
+                    Vivamus tempor augue nec purus dignissim mattis. Sed egestas sem non posuere volutpat. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam pretium accumsan ante, eu sodales nulla maximus ut. Nulla in finibus nisi. Sed non ipsum at mi placerat aliquam a a lacus. Integer mattis orci nibh, sed lacinia augue sollicitudin vel. Cras luctus, arcu a posuere venenatis, dolor risus semper diam, at hendrerit lectus eros sed tortor. Sed eu accumsan nibh. Cras auctor maximus orci, vitae gravida tellus efficitur non. Morbi interdum nulla sapien, sed auctor enim placerat ut. Nullam volutpat lacus et vehicula feugiat. Sed vel quam arcu.
+                    <br> <br>
+                    Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos. Aliquam vitae mauris commodo, pulvinar elit facilisis, pharetra sem. Phasellus ut leo molestie tortor interdum sollicitudin eget at lorem. Nulla turpis ligula, pharetra vel neque viverra, elementum rutrum leo. Sed mattis dignissim iaculis. Praesent ac magna in mi blandit imperdiet. Sed vel blandit nisi. Pellentesque eu purus ut sem condimentum accumsan. In varius, nisl ut finibus consectetur, augue dolor volutpat orci, quis auctor lorem mauris at tortor. Ut ut dapibus turpis.
+                    <br> <br>
+                    Etiam quis accumsan erat. Morbi maximus erat urna, id varius justo mollis vitae. Donec pulvinar rhoncus nibh non scelerisque. Maecenas nec orci eleifend quam luctus fermentum. Donec eu orci sapien. Vestibulum aliquam enim sagittis urna congue, ut pharetra tellus sagittis. Praesent varius tortor accumsan libero dictum sagittis. Etiam eget turpis iaculis, tincidunt nunc ac, pharetra purus. </p>
+            </div>
+        </div>
+
+        <script type="module">
+            import * as THREE from 'https://unpkg.com/three@0.150.1/build/three.module.js';
+
+            let scene, camera, renderer, particles, analyser, dataArray;
+            let audioContext, audioTag, source, isPlaying = false;
+
+            const fftSize = 512;
+            const frequencyLimit = 185;
+            const gridW = frequencyLimit;
+            const gridH = 145;
+            const gap = 1.35;
+            const numParticles = gridW * gridH;
+            const ampFactor = 0.8;
+
+            let targetCameraX = 0, targetCameraY = 160;
+            const textElement = document.getElementById('pulsing-text');
+            const descElement = document.getElementById('track-desc');
+
+            // Bio Overlay Logic
+            const bioOverlay = document.getElementById('bio-overlay');
+            document.getElementById('bio-open-btn').onclick = () => bioOverlay.classList.add('open');
+            document.getElementById('bio-close-btn').onclick = () => bioOverlay.classList.remove('open');
+            bioOverlay.onclick = (e) => {
+                if (e.target === bioOverlay)
+                    bioOverlay.classList.remove('open');
+            };
+
+            window.playTrack = async function (fileName, description, btn) {
+                if (!audioContext)
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioTag)
+                    audioTag.pause();
+                if (!audioTag) {
+                    audioTag = new Audio();
+                    audioTag.crossOrigin = "anonymous";
+                    source = audioContext.createMediaElementSource(audioTag);
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = fftSize;
+                    source.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    dataArray = new Uint8Array(analyser.frequencyBinCount);
+                }
+                audioTag.src = fileName;
+                try {
+                    await audioTag.play();
+                    isPlaying = true;
+                    document.querySelectorAll('.track-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    descElement.style.opacity = 0;
+                    setTimeout(() => {
+                        descElement.innerText = description;
+                        descElement.style.opacity = 1;
+                    }, 300);
+                } catch (err) {
+                    alert("File non trovato o restrizione browser locale attiva.");
+                }
+            }
+
+            window.addEventListener('mousemove', (e) => {
+                targetCameraX = ((e.clientX / window.innerWidth) - 0.5) * 220;
+                targetCameraY = 160 - ((e.clientY / window.innerHeight) - 0.5) * 120;
+            });
+
+            function init3D() {
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+                camera.position.set(0, 160, 260);
+                renderer = new THREE.WebGLRenderer({antialias: true});
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                document.body.appendChild(renderer.domElement);
+                const geometry = new THREE.BufferGeometry();
+                const pos = new Float32Array(numParticles * 3);
+                const col = new Float32Array(numParticles * 3);
+                const halfW = (gridW * gap) / 2;
+                const halfH = (gridH * gap) / 2;
+                for (let i = 0, idx = 0; i < gridW; i++) {
+                    for (let j = 0; j < gridH; j++) {
+                        pos[idx] = i * gap - halfW;
+                        pos[idx + 1] = 0;
+                        pos[idx + 2] = j * gap - halfH;
+                        const h = 0.55 + (i / gridW) * 0.3;
+                        const finalColor = new THREE.Color().setHSL(h, 1.0, 0.6);
+                        col[idx] = finalColor.r;
+                        col[idx + 1] = finalColor.g;
+                        col[idx + 2] = finalColor.b;
+                        idx += 3;
+                    }
+                }
+                geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+                particles = new THREE.Points(geometry, new THREE.PointsMaterial({
+                    size: 0.4, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.9
+                }));
+                scene.add(particles);
+            }
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const positions = particles.geometry.attributes.position.array;
+                let bassSum = 0;
+                if (isPlaying && analyser) {
+                    analyser.getByteFrequencyData(dataArray);
+                    for (let i = gridH - 1; i > 0; i--) {
+                        for (let j = 0; j < gridW; j++) {
+                            const cur = (j * gridH + i) * 3, prev = (j * gridH + (i - 1)) * 3;
+                            positions[cur + 1] = positions[prev + 1];
+                        }
+                    }
+                    for (let j = 0; j < gridW; j++) {
+                        positions[(j * gridH) * 3 + 1] = dataArray[j] * ampFactor;
+                        if (j < 12)
+                            bassSum += dataArray[j];
+                    }
+                    const scale = 1 + (bassSum / 12 / 255) * 0.35;
+                    textElement.style.transform = `scale(${scale})`;
+                }
+                camera.position.x += (targetCameraX - camera.position.x) * 0.05;
+                camera.position.y += (targetCameraY - camera.position.y) * 0.05;
+                camera.lookAt(0, 0, 0);
+                particles.geometry.attributes.position.needsUpdate = true;
+                renderer.render(scene, camera);
+            }
+
+            init3D();
+            animate();
+            window.onresize = () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            };
+        </script>
+    </body>
+</html>
+
